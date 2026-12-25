@@ -3,8 +3,13 @@
   "description": "The Nomad Armada wanders about.",
   "author": "Trylobot",
   "id": "nomads",
-  "version": "1.4.11-rc2a",
-  "gameVersion": "0.98a-RC8",
+  "version": "1.4.11-rc6",
+  "gameVersion": "0.98.5a-RC10",
+  "dependencies": [
+    { "id": "lw_lazylib", "name": "LazyLib" },
+    { "id": "lw_console", "name": "Console Commands" },
+    { "id": "shaderLib", "name": "GraphicsLib" }
+  ],
   "jars": [ "jars/TheNomads.jar" ],
   "modPlugin": "data.scripts.TheNomadsModPlugin",
   "factions": [

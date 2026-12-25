@@ -16,8 +16,13 @@ NGCDone",,,
 # acquiring a deep dream,,,,,,
 dialogNomadStationHallucinomagneticLocator,PopulateOptions,"$faction.id == nomads
 !PlayerCargoHas oasis_locator
-$isPerson",,,50:grantAbilityOasisDeepDream:Request Hallucinomagnetic Locator,
-grantAbilityOasisDeepDreamOption,DialogOptionSelected,$option == grantAbilityOasisDeepDream,"AddAbilityFirstFreeSlot oasis_scan
+$isPerson",,,"50:grantAbilityOasisDeepDream:Buy Hallucinomagnetic Locator (10,000 credits)",
+nomadsLocatorCannotAfford,DialogOptionSelected,"$option == grantAbilityOasisDeepDream
+$player.credits < 10000",FireAll PopulateOptions,"You need 10,000 credits to buy a Hallucinomagnetic Locator.",
+grantAbilityOasisDeepDreamOption,DialogOptionSelected,"$option == grantAbilityOasisDeepDream
+$player.credits >= 10000
+!PlayerCargoHas oasis_locator","RemoveCommodity credits 10000
+AddAbility oasis_scan
 AddRemoveCommodity oasis_locator 1 true
 ShowDefaultVisual
 EndConversation",,,

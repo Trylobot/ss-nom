@@ -1,11 +1,11 @@
 {
-  "masterVersionFile":"https://raw.githubusercontent.com/Trylobot/ss-nom/master/nomads.version",
+  "masterVersionFile":"https://raw.githubusercontent.com/mordzerat/ss-nom/master/nomads.version",
   "modName":"The Nomads",
   "modThreadId":162,
   "modVersion":
   {
     "major":1,
     "minor":4,
-    "patch":"11-rc2"    # Can be a number, character or string (1, 2, a, b, "-RC2", etc)
+    "patch":"11-rc6"
   }
 }

@@ -1,0 +1,8 @@
+id,name,description,tooltip,script,image,spoilerLevel,rarity,requiredMods
+nom_deep_dream,A Light in the Dark,Located the Oasis using Deep-Dream in hyperspace.,Buy a Hallucinomagnetic Locator from a Nomad contact and follow the signal.,,graphics/nom/icons/abilities/oasis_deep_dream.png,VISIBLE,COMMON,nomads
+nom_chart_trade,Maps for the Wanderer,Traded survey data to the Nomad Armada.,Speak to a Nomad aboard the fleet carrying the Oasis.,,,VISIBLE,UNCOMMON,nomads
+nom_oasis_purchase,A Home Among the Stars,Bought the Oasis at Naeran Orbital Storage & Resupply.,,,,SPOILER,RARE,nomads
+nom_nur_visit,Port of Call,Docked at Naeran Orbital Storage & Resupply.,Visit the station above Eufariz in Nur.,,,VISIBLE,COMMON,nomads
+nom_welcoming,An Open Berth,Reached Welcoming relations with the Nomads.,Earn the trust of the Nomads through trade or contracts.,,,VISIBLE,UNCOMMON,nomads
+nom_flotilla,A Caravan of Your Own,Fielded five different Nomad hull classes in one fleet.,Mothballed ships and fighters do not count. Variants of a class count once.,,,VISIBLE,RARE,nomads
+nom_contracts,The Long Watch,Completed all three Nomad contracts in one campaign.,Find jobs on the bounty board at Nur.,,,VISIBLE,EPIC,nomads

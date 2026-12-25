@@ -1,0 +1,4 @@
+id,hullIds,name,paintjobFamily,spriteId,unlockedAutomatically,tags,unlockConditions,description
+nom_royal_wurm,nom_wurm,Royal Vanguard,nom_royal,graphics/nom/ships/nom_wurm_royal.png,false,,Dock at Naeran Orbital Storage & Resupply.,Nur's station crews wear these colors on convoy duty.
+nom_royal_komodo,nom_komodo,Royal Vanguard,nom_royal,graphics/nom/ships/nom_komodo_royal.png,false,,Reach Welcoming relations with the Nomads.,The Komodo escort livery marks a trusted friend of the Armada.
+nom_royal_scorpion,nom_scorpion,Royal Vanguard,nom_royal,graphics/nom/ships/nom_scorpion_royal.png,false,,Field five different Nomad hull classes in your active fleet.,The Scorpion carries the Royal Vanguard colors at the head of the formation.
