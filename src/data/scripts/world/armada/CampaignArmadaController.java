@@ -1,11 +1,11 @@
 package data.scripts.world.armada;
 
+import data.scripts.world.systems.TheNomadsNur;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import com.fs.starfarer.api.EveryFrameScript;
 import com.fs.starfarer.api.Global;
-import com.fs.starfarer.api.impl.campaign.fleets.FleetFactoryV3;
 import com.fs.starfarer.api.impl.campaign.fleets.FleetParamsV3;
 import com.fs.starfarer.api.campaign.CampaignClockAPI;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
@@ -79,7 +79,7 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
     MarketAPI market,
 		int escort_fleet_count,
 		String[] escort_fleet_composition_pool,
-		int[] escort_fleet_composition_weights, // must total 1000
+		int[] escort_fleet_composition_weights,
     float leash_length,
 		int waypoints_per_system_minimum,
 		int waypoints_per_system_maximum,
@@ -90,6 +90,7 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 		this.leader_fleet_id = leader_fleet_id;
 		this.vip_ship_id = vip_ship_id;
 		this.sector = sector;
+		this.market = market;
 		this.spawn_location = spawn_location;
 		this.escort_fleet_count = escort_fleet_count;
 		this.escort_fleet_composition_pool = escort_fleet_composition_pool;
@@ -127,10 +128,12 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 		{ 
 			////////////////////////////////////////
 			case NON_EXISTENT:
-				float days_dead = clock.getElapsedDaysSince( last_state_change_timestamp );
-				if( days_dead >= dead_time_days )
+				if (last_state_change_timestamp == Long.MIN_VALUE
+                        || clock.getElapsedDaysSince(last_state_change_timestamp) >= dead_time_days)
 				{
-					// create fleets and spawn
+					// Earlier saves did not retain the source market.
+                    if (market == null) market = sector.getEconomy().getMarket(TheNomadsNur.MARKET_ID);
+                    if (market == null || !market.isInEconomy() || !faction_id.equals(market.getFactionId())) return;
           leader_fleet = create_leader_fleet();
 					spawn_system.spawnFleet( spawn_location, 0, 0, leader_fleet );
 					escort_fleets = create_escort_fleets( leader_fleet );
@@ -138,7 +141,7 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 						spawn_system.spawnFleet( spawn_location, 0, 0, escort_fleet );
           }
           // destinations generator
-          waypoint_controller.run();
+          waypoint_controller.startJourney();
           // events
 					change_state( JOURNEYING_LIKE_A_BOSS );
 					notifyListeners( "JOURNEYING_LIKE_A_BOSS" );
@@ -158,6 +161,7 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 					TrylobotUtils.debug("armada leader destroyed; escorts scatter");
 					break;
 				}
+                waypoint_controller.checkRoute(clock.convertToDays(amount));
 				break;
 		}
 	}
@@ -165,7 +169,7 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 	private CampaignFleetAPI create_leader_fleet()
 	{
 		FleetParamsV3 params = new FleetParamsV3(
-			market,          // Use your actual market
+			market,
 			null,            // No specific location needed
 			faction_id,
 			null,            // No quality override
@@ -180,7 +184,12 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 		);
 
 		CampaignFleetAPI fleet = FleetFactoryV3.createFleet(params);
-		flesh_out_fleet(fleet, params); // ✅ fixed
+		// Combat points alone do not guarantee the civilian habitat.
+        if ("nom_oasis".equals(vip_ship_id) && !find_vip_ship(fleet)) {
+            FleetMemberAPI oasis = fleet.getFleetData().addFleetMember("nom_oasis_standard");
+            fleet.getCargo().addCrew((int) Math.ceil(oasis.getMinCrew()));
+        }
+        flesh_out_fleet(fleet);
 		fleet.getCargo().addCommodity(Commodities.DRUGS, 250);
 		fleet.removeAbility("sustained_burn");
 		fleet.addScript(new CampaignArmadaOasisRemoteSurveyor(fleet));
@@ -203,8 +212,8 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 			null,
 			faction_id,
 			null,
-			fleet_id, // This should be a valid fleetType string (like "combatSmall", "combatMedium", etc.)
-			50f, // combatPts or another value for escort size
+			fleet_id,
+			50f, // combatPts
 			0f,
 			0f,
 			0f,
@@ -217,7 +226,7 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 
 		fleet.setAI( new CampaignArmadaEscortFleetAI( fleet, leader_fleet, fleet.getAI() ));
       //
-		flesh_out_fleet(fleet, params);  //
+		flesh_out_fleet(fleet);
 
       fleet.getCargo().addCommodity(Commodities.DRUGS, 30);
       // they should be able to use this to follow
@@ -233,8 +242,8 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 		return fleets;
 	}
   
-	private void flesh_out_fleet(CampaignFleetAPI fleet, FleetParamsV3 params) {
-		fleet.setMarket(market);
+	private void flesh_out_fleet(CampaignFleetAPI fleet) {
+		fleet.setNoAutoDespawn(true);
 
 		for (String id : Global.getSettings().getSortedAbilityIds()) {
 			AbilitySpecAPI spec = Global.getSettings().getAbilitySpec(id);
@@ -242,9 +251,6 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 				fleet.addAbility(id);
 			}
 		}
-
-		// CORRECT METHOD CALL
-		FleetFactoryV3.addCommanderAndOfficers(fleet, params, random);
 
 		fleet.forceSync();
 
@@ -277,12 +283,12 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 		{
 			if( escort_fleet.isAlive() )
 			{
-        escort_fleet.clearAssignments();
-				// kill everyone aaghhhh!
-				escort_fleet.addAssignment( 
-					FleetAssignment.RAID_SYSTEM,
-					escort_fleet.getContainingLocation().createToken( 0, 0 ), 
-					Float.MAX_VALUE );
+				escort_fleet.removeScriptsOfClass(CampaignArmadaEscortLeashScript.class);
+				escort_fleet.setNoAutoDespawn(false);
+				escort_fleet.clearAssignments();
+				escort_fleet.addAssignment(FleetAssignment.RAID_SYSTEM,
+						escort_fleet.getContainingLocation().createToken(0, 0), 2f + random.nextFloat() * 5f);
+				escort_fleet.addAssignment(FleetAssignment.GO_TO_LOCATION_AND_DESPAWN, spawn_location, Float.MAX_VALUE);
 			}
 		}					
 	}
@@ -295,12 +301,12 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 		{
 			sum += weights[i];
 		}
-		int marker = (int)(Math.random() * (sum + 1)); // pick
+		int marker = random.nextInt(sum); // pick
 		sum = 0;
 		for( int i = 0; i < len; ++i )
 		{
 			sum += weights[i];
-			if( marker <= sum )
+			if( marker < sum )
 			{
 				return pool[i];
 			}
@@ -336,6 +342,7 @@ public class CampaignArmadaController implements EveryFrameScript, CampaignArmad
 	public void addListener( CampaignArmadaControllerEventListener listener )
 	{
 		_listeners.add( listener );
+		if (last_state_change_timestamp == Long.MIN_VALUE) return;
 		// send current state immediately
 		CampaignArmadaControllerEvent event = new CampaignArmadaControllerEvent();
 		switch( state ) { 

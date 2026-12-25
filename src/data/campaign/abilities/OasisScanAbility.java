@@ -8,31 +8,42 @@ import org.lwjgl.util.vector.Vector2f;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CampaignEngineLayers;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
-import com.fs.starfarer.api.campaign.LocationAPI;
-import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.combat.ViewportAPI;
-import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import com.fs.starfarer.api.impl.campaign.abilities.BaseToggleAbility;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.ui.LabelAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
-import data.scripts.trylobot.TrylobotUtils;
+import data.scripts.NomadAchievements;
 import data.scripts.world.armada.api.CampaignArmadaAPI;
-import org.lazywizard.lazylib.campaign.MessageUtils;
 
 
 public class OasisScanAbility extends BaseToggleAbility {
   
   public static final String COMMODITY_ID = Commodities.DRUGS;
-	public static final float COMMODITY_PER_DAY = 0.142857f; // about 1/7th, or 1 drug per week.
+	public static final float COMMODITY_PER_DAY = 1f / 7f; // about 1/7th, or 1 drug per week.
 	
 	// does not affect the fleet's sensor profile
   public static final float DETECTABILITY_PERCENT = 0f;
   
-  private CampaignArmadaAPI nomad_armada_controller = null;
+  private transient CampaignArmadaAPI nomad_armada_controller;
+  private transient boolean reportedSignal;
+
+  private CampaignFleetAPI signalSource() {
+    if (Global.getSector() == null) return null;
+    if (nomad_armada_controller == null) {
+      for (EveryFrameScript script : Global.getSector().getScripts()) {
+        if (script instanceof CampaignArmadaAPI armada) {
+          nomad_armada_controller = armada;
+          break;
+        }
+      }
+    }
+    CampaignFleetAPI leader = nomad_armada_controller == null ? null : nomad_armada_controller.getLeaderFleet();
+    return leader != null && leader.isAlive() && leader.getLocationInHyperspace() != null ? leader : null;
+  }
 	
 	
 	@Override
@@ -85,8 +96,8 @@ public class OasisScanAbility extends BaseToggleAbility {
 		float pad = 10f;
 		
     tooltip.addPara(
-      "Artifially induces a dream state in one of the crew, which when combined with " +
-      "a low dosage of recreational drugs, allows for locating objects in hyperspace.", pad);
+      "Artificially induces a dream state in one of the crew, which when combined with " +
+      "a low dosage of recreational drugs, points toward the Oasis fleet in hyperspace.", pad);
     
     tooltip.addPara("Consumes 1 unit of recreational drugs per week.", pad, highlight);
     
@@ -96,10 +107,12 @@ public class OasisScanAbility extends BaseToggleAbility {
 			tooltip.addPara("Can only function in hyperspace.", pad);
 		}
     
-    if (getFleet().getCargo().getCommodityQuantity("oasis_locator") < 1)
+    if (getFleet() == null || getFleet().getCargo().getCommodityQuantity("oasis_locator") < 1)
       tooltip.addPara("Requires Hallucinomagnetic Locator.", bad, pad);
 		
-		//tooltip.addPara("Disables the transponder when activated.", pad);
+		if (getFleet() != null && getFleet().getCargo().getCommodityQuantity(COMMODITY_ID) <= 0
+                && !Global.getSettings().isDevMode()) tooltip.addPara("Requires recreational drugs.", bad, pad);
+        if (signalSource() == null) tooltip.addPara("No Oasis signal detected.", bad, pad);
 		addIncompatibleToTooltip(tooltip, expanded);
 	}
 
@@ -128,28 +141,23 @@ public class OasisScanAbility extends BaseToggleAbility {
 		CampaignFleetAPI fleet = getFleet();
 		if (fleet == null) return;
 		
-		//if (level < 1) level = 0;
-		
-		fleet.getStats().getDetectedRangeMod().modifyPercent(getModId(), DETECTABILITY_PERCENT * level, "Oasis Deep-Dream");
-
-		float days = Global.getSector().getClock().convertToDays(amount);
-		phaseAngle += days * 360f * 10f;
-		phaseAngle = Misc.normalizeAngle(phaseAngle);
-    
-    //for (SectorEntityToken ent : Global.getSector().getEntitiesWithTag("NOMAD_COLONY_FLEET")) {
-    //  oasis = ent.getLocationInHyperspace();
-    //}
-    if (nomad_armada_controller == null) {
-      for (EveryFrameScript script : Global.getSector().getScripts()) {
-        if (script instanceof CampaignArmadaAPI) {
-          nomad_armada_controller = (CampaignArmadaAPI) script;
+		if (!isActive() || !fleet.isInHyperspace() || fleet.getCargo().getCommodityQuantity("oasis_locator") < 1) {
+            data = null;
+            if (isActive()) deactivate();
+            return;
         }
-      }
-    }
-    CampaignFleetAPI oasis_fleet = nomad_armada_controller.getLeaderFleet();
-    if (oasis_fleet != null) {
-      //
-      Vector2f origin = fleet.getLocation();
+        CampaignFleetAPI oasis_fleet = signalSource();
+        float stock = fleet.getCargo().getCommodityQuantity(COMMODITY_ID);
+        if (oasis_fleet == null || (stock <= 0 && !Global.getSettings().isDevMode())) {
+            data = null;
+            fleet.addFloatingText(oasis_fleet == null ? "Oasis signal lost" : "Out of recreational drugs",
+                    fleet.getIndicatorColor(), 0.5f);
+            deactivate();
+            return;
+        }
+        float days = Global.getSector().getClock().convertToDays(amount);
+        phaseAngle = Misc.normalizeAngle(phaseAngle + days * 3600f);
+        Vector2f origin = fleet.getLocation();
       Vector2f target = oasis_fleet.getLocationInHyperspace();
       //
       float angle = Misc.getAngleInDegrees(origin, target);
@@ -158,39 +166,22 @@ public class OasisScanAbility extends BaseToggleAbility {
       if (arc < 15f) arc = 15f;
       if (arc > 150f) arc = 150f;
       // set a value for each degree of 360, so that render() knows the intensity of the field response
-      data = new float[360];
+      if (data == null) data = new float[360];
+      else java.util.Arrays.fill(data, 0f);
       float half = (float) Math.ceil(0.5f * arc);
       for (float i = -half; i <= half; i++) {
         float intensity = 1f - Math.abs(i / half);
         data[getIndex(angle + i)] = intensity * intensity * 200f;
       }
-    } else {
-      data = null;
+      if (stock > 0 && days > 0) fleet.getCargo().removeCommodity(COMMODITY_ID, Math.min(stock, days * COMMODITY_PER_DAY));
+      if (!reportedSignal && level >= 1f && fleet.isPlayerFleet()) {
+          reportedSignal = true;
+          NomadAchievements.unlock("nom_deep_dream");
+      }
     }
-    // force (off) if run out of commodity
-		if (COMMODITY_ID != null) {
-			float cost = days * COMMODITY_PER_DAY;
-			if (fleet.getCargo().getCommodityQuantity(COMMODITY_ID) > 0 || Global.getSettings().isDevMode()) {
-				fleet.getCargo().removeCommodity(COMMODITY_ID, cost);
-			} else {
-				CommoditySpecAPI spec = getCommodity();
-				fleet.addFloatingText("Out of " + spec.getName().toLowerCase(), Misc.setAlpha(entity.getIndicatorColor(), 255), 0.5f);
-				deactivate();
-			}
-		}
-		// force (off) if leaving hyperspace
-		if (!fleet.isInHyperspace()) {
-			deactivate();
-		}
-    // force (off) if the "Hallucinomagnetic Locator" quest item is removed
-    if (fleet.getCargo().getCommodityQuantity("oasis_locator") < 1)
-      deactivate();
-	}
-  
-	public int getIndex(float angle) {
-		angle = Misc.normalizeAngle(angle);
-		int index = (int)Math.floor(angle);
-		return index;
+
+    public int getIndex(float angle) {
+        return Math.floorMod((int) Math.floor(angle), 360);
 	}
 
   float getFieldStrengthAt(float angle) {
@@ -209,7 +200,8 @@ public class OasisScanAbility extends BaseToggleAbility {
 		CampaignFleetAPI fleet = getFleet();
 		if (fleet == null) return false;
 		
-		return isActive() || fleet.isInHyperspace();
+		return isActive() || (fleet.isInHyperspace() && signalSource() != null && fleet.getCargo().getCommodityQuantity("oasis_locator") >= 1
+                && (fleet.getCargo().getCommodityQuantity(COMMODITY_ID) > 0 || Global.getSettings().isDevMode()));
 	}
 	
 
@@ -220,11 +212,12 @@ public class OasisScanAbility extends BaseToggleAbility {
 	
 	@Override
 	protected void cleanupImpl() {
+        reportedSignal = false;
 		CampaignFleetAPI fleet = getFleet();
 		if (fleet == null) return;
 		
 		fleet.getStats().getDetectedRangeMod().unmodify(getModId());
-		//data = null;
+		data = null;
 	}
 
   public float getRingRadius() {
@@ -467,8 +460,3 @@ public class OasisScanAbility extends BaseToggleAbility {
 	
 	
 }
-
-
-
-
-

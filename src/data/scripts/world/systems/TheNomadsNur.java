@@ -1,8 +1,7 @@
 package data.scripts.world.systems;
 
 import java.awt.Color;
-import java.util.Iterator;
-import com.fs.starfarer.api.FactoryAPI;
+import com.fs.starfarer.api.impl.campaign.ids.Industries;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.FleetDataAPI;
@@ -18,36 +17,64 @@ import com.fs.starfarer.api.fleet.FleetMemberType;
 import com.fs.starfarer.api.impl.campaign.ids.Conditions;
 import com.fs.starfarer.api.impl.campaign.ids.StarTypes;
 import com.fs.starfarer.api.impl.campaign.ids.Submarkets;
-import com.fs.starfarer.api.util.Misc;
-import data.scripts.trylobot.TrylobotUtils;
 import data.scripts.world.armada.CampaignArmadaController;
 import data.scripts.world.armada.CampaignArmadaController.CampaignArmadaControllerEvent;
 import data.scripts.world.armada.CampaignArmadaController.CampaignArmadaControllerEventListener;
 import data.scripts.world.armada.CampaignArmadaResourceSharingController;
 
 
-@SuppressWarnings( "unchecked" )
 public class TheNomadsNur implements SectorGeneratorPlugin, CampaignArmadaControllerEventListener
 {
-  private boolean colony_armada_feature_bit = true;
-  
-  private FactoryAPI factory;
-  private SectorEntityToken station;
-  
-  private final Color factionColor = new Color(234,214,124,255);
-  
-  
-  public TheNomadsNur() {
-  }
-  
-  public TheNomadsNur( boolean colony_armada_feature_enabled ) {
-    this.colony_armada_feature_bit = colony_armada_feature_enabled;
-  }
-  
-  
-  @Override
-	public void generate(SectorAPI sector) {
-		factory = Global.getFactory();
+    static final String STATION_ID = "nur_fabricator_station";
+    public static final String MARKET_ID = "naera_station_market";
+    private SectorEntityToken station;
+    private static final String FACILITIES_INSTALLED = "nom_nur_facilities_v1";
+
+    private static void installFacilities(MarketAPI market) {
+        for (String id : new String[] { NurFacility.SHIPBREAKING, NurFacility.FRONTIER, NurFacility.VICE }) {
+            if (!market.hasIndustry(id)) market.addIndustry(id);
+        }
+        market.addTag(FACILITIES_INSTALLED);
+    }
+
+    static void configureColony(MarketAPI market) {
+        market.setPlanetConditionMarketOnly(false);
+        if (market.hasCondition(Conditions.POPULATION_5)) market.removeCondition(Conditions.POPULATION_5);
+        if (!market.hasCondition(Conditions.POPULATION_6)) market.addCondition(Conditions.POPULATION_6);
+        for (String id : new String[] { Industries.POPULATION, Industries.SPACEPORT,
+                Industries.HEAVYINDUSTRY, Industries.MILITARYBASE, Industries.ORBITALSTATION }) {
+            if (!market.hasIndustry(id)) market.addIndustry(id);
+        }
+        installFacilities(market);
+        for (String id : new String[] { Submarkets.SUBMARKET_OPEN, Submarkets.GENERIC_MILITARY,
+                Submarkets.SUBMARKET_BLACK, Submarkets.SUBMARKET_STORAGE }) {
+            if (!market.hasSubmarket(id)) market.addSubmarket(id);
+        }
+        market.getTariff().modifyFlat("default_tariff", market.getFaction().getTariffFraction());
+        market.setSurveyLevel(MarketAPI.SurveyLevel.FULL);
+        market.getConditions().forEach(condition -> condition.setSurveyed(true));
+    }
+
+    public static void repairLegacyColony(SectorAPI sector) {
+        MarketAPI market = sector.getEconomy().getMarket(MARKET_ID);
+        if (market == null || market.isPlayerOwned() || !"nomads".equals(market.getFactionId())
+                || market.getSize() != 6 || market.hasTag(FACILITIES_INSTALLED)
+                || market.getPrimaryEntity() == null || !STATION_ID.equals(market.getPrimaryEntity().getId())) return;
+
+        if (market.getIndustries().isEmpty() && market.hasCondition(Conditions.POPULATION_5)) {
+            configureColony(market);
+        } else if (market.hasCondition(Conditions.POPULATION_6) && market.hasIndustry(Industries.POPULATION)) {
+            // Existing operational station: preserve its economy, storage and upgrades.
+            installFacilities(market);
+        } else {
+            return;
+        }
+        market.reapplyConditions();
+        market.reapplyIndustries();
+    }
+
+    @Override
+    public void generate(SectorAPI sector) {
 
 		// Create star system "Nur"
 		StarSystemAPI system = sector.createStarSystem("Nur");
@@ -93,8 +120,8 @@ public class TheNomadsNur implements SectorGeneratorPlugin, CampaignArmadaContro
 		PlanetAPI moonF = system.addPlanet("nur_i", planetI, "Thumn", "rocky_ice", 225f, 100f, 2000f, 362f);
 
 		// Create the station entity
-		SectorEntityToken station = system.addCustomEntity(
-			"nur_fabricator_station",           // Unique ID for your station
+		station = system.addCustomEntity(
+			STATION_ID,
 			"Naeran Orbital Storage & Resupply",           // Display name
 			"station_side02",                  // Type ID (vanilla type)
 			"nomads"                           // Faction ID
@@ -106,25 +133,12 @@ public class TheNomadsNur implements SectorGeneratorPlugin, CampaignArmadaContro
 		// Add station tag so it's recognized by game systems
 		station.addTag("station");
 
-		// Add a market
-		MarketAPI market = Global.getFactory().createMarket(
-			"naera_station_market",
-			station.getName(),
-			6  // Market size
-		);
-		market.setSurveyLevel(MarketAPI.SurveyLevel.FULL);
-		market.setPrimaryEntity(station);
-		market.setFactionId("nomads");
-
-		// Add conditions and submarkets
-		market.addCondition(Conditions.POPULATION_5);
-		market.addSubmarket(Submarkets.SUBMARKET_OPEN);
-		market.addSubmarket(Submarkets.GENERIC_MILITARY);
-		market.addSubmarket(Submarkets.SUBMARKET_STORAGE);
-
-
-		station.setMarket(market);
-		Global.getSector().getEconomy().addMarket(market, true);
+		MarketAPI market = Global.getFactory().createMarket(MARKET_ID, station.getName(), 6);
+        market.setPrimaryEntity(station);
+        market.setFactionId("nomads");
+        station.setMarket(market);
+        configureColony(market);
+        sector.getEconomy().addMarket(market, true);
 
 		// Auto generate jump points
 		system.autogenerateHyperspaceJumpPoints(true, true);
@@ -136,10 +150,10 @@ public class TheNomadsNur implements SectorGeneratorPlugin, CampaignArmadaContro
 			if ("nomads".equals(factionId) || "independent".equals(factionId)
 					|| "scavengers".equals(factionId) || "neutral".equals(factionId)) {
 				nomadsFaction.setRelationship(factionId, 1.00f);
-			} else if ("pirates".equals(factionId) || "hegemony".equals(factionId)) {
-				nomadsFaction.setRelationship(factionId, -0.65f);
-			} else {
+			} else if (faction.isPlayerFaction() || faction.isNeutralFaction()) {
 				nomadsFaction.setRelationship(factionId, 0.00f);
+			} else {
+				nomadsFaction.setRelationship(factionId, -0.65f);
 			}
 		}
 
@@ -199,7 +213,6 @@ public class TheNomadsNur implements SectorGeneratorPlugin, CampaignArmadaContro
       new StockDescriptor(StockDescriptor.HULLMOD_SPEC, "blast_doors", 1, 1f),
       new StockDescriptor(StockDescriptor.HULLMOD_SPEC, "reinforcedhull", 1, 1f),
       new StockDescriptor(StockDescriptor.HULLMOD_SPEC, "autorepair", 1, 1f),
-      new StockDescriptor(StockDescriptor.HULLMOD_SPEC, "unstable_injector", 1, 1f),
       new StockDescriptor(StockDescriptor.HULLMOD_SPEC, "nav_relay", 1, 1f),
       new StockDescriptor(StockDescriptor.HULLMOD_SPEC, "missleracks", 1, 1f),
       new StockDescriptor(StockDescriptor.HULLMOD_SPEC, "eccm", 1, 1f),
@@ -245,44 +258,31 @@ public class TheNomadsNur implements SectorGeneratorPlugin, CampaignArmadaContro
     
 	}
 	
-  @Override
-	public void handle_event( CampaignArmadaControllerEvent event )
-	{
-    if (station == null || station.getMarket() == null
-    ||  station.getMarket().getSubmarket("open_market") == null)
-      return;
-    
-    SubmarketAPI open_market = station.getMarket().getSubmarket("open_market");
-    // Oasis is not in play; put it for sale at the station (yay!)
-		if( "NON_EXISTENT".equals( event.controller_state ))
-		{
-			// add no more than one Oasis
-			int count = 0; // first count oasis ships (player could have bought one previously and sold it back)
-			FleetDataAPI station_ships = open_market.getCargo().getMothballedShips();
-			for( Iterator i = station_ships.getMembersInPriorityOrder().iterator(); i.hasNext(); )
-			{
-				FleetMemberAPI ship = (FleetMemberAPI)i.next();
-				if( "nom_oasis".equals( ship.getHullId() ))
-					++count;
-			}
-			if( count == 0 )
-			{
-				station_ships.addFleetMember( factory.createFleetMember( FleetMemberType.SHIP, "nom_oasis_standard" ));
-			}
-		}
-		// Oasis is in play; be patient! T_T
-		else if( "JOURNEYING_LIKE_A_BOSS".equals( event.controller_state ))
-		{
-			// remove all Oasis hulls, there's only supposed to be one, and it's cruising around.
-			FleetDataAPI station_ships = open_market.getCargo().getMothballedShips();
-			for( Iterator i = station_ships.getMembersInPriorityOrder().iterator(); i.hasNext(); )
-			{
-				FleetMemberAPI ship = (FleetMemberAPI)i.next();
-				if( "nom_oasis".equals( ship.getHullId() ))
-				{
-					station_ships.removeFleetMember( ship );
-				}
-			}
-		}
-	}
+    @Override
+    public void handle_event(CampaignArmadaControllerEvent event) {
+        // Saves from the Java 17 port left the listener's station field unset.
+        if (station == null) station = Global.getSector().getEntityById(STATION_ID);
+        if (station == null || station.getMarket() == null || !station.getMarket().isInEconomy()
+                || !"nomads".equals(station.getMarket().getFactionId())) return;
+        MarketAPI market = station.getMarket();
+        if ("NON_EXISTENT".equals(event.controller_state)) market.addTag(OASIS_FOR_SALE);
+        else market.removeTag(OASIS_FOR_SALE);
+        syncOasis(market);
+    }
+
+    static final String OASIS_FOR_SALE = "nom_oasis_for_sale";
+
+    static void syncOasis(MarketAPI market) {
+        if (!MARKET_ID.equals(market.getId()) || !"nomads".equals(market.getFactionId())) return;
+        SubmarketAPI open = market.getSubmarket(Submarkets.SUBMARKET_OPEN);
+        if (open == null) return;
+        FleetDataAPI ships = open.getCargo().getMothballedShips();
+        boolean available = market.hasTag(OASIS_FOR_SALE);
+        for (FleetMemberAPI ship : ships.getMembersListCopy()) {
+            if (!"nom_oasis".equals(ship.getHullId())) continue;
+            if (available) available = false;
+            else ships.removeFleetMember(ship);
+        }
+        if (available) open.getCargo().addMothballedShip(FleetMemberType.SHIP, "nom_oasis_standard", null);
+    }
 }

@@ -1,0 +1,4 @@
+id,name,cost mult,build time,income,upkeep,downgrade,upgrade,tags,data,image,plugin,desc,order,disruptDanger
+nom_nur_shipbreaking,Shipbreaking Center,45,90,,3,,,"industry, industrial",,graphics/icons/industry/refining.png,data.scripts.world.systems.NurFacility,"Naeran salvage crews strip derelicts in the station's outer docks. Heavy machinery turns recovered hulls into metals and transplutonics for the Nomad foundries.",505,MEDIUM
+nom_nur_frontier,Frontier,20,60,,2,,,structure,,graphics/icons/industry/waystation.png,data.scripts.world.systems.NurFacility,"Volunteer crews keep the remote outpost secure. Meeting demand for supplies and heavy armaments grants +1 stability.",156,MEDIUM
+nom_nur_vice,Vice Demand,20,60,,2,,,structure,,graphics/icons/industry/commerce.png,data.scripts.world.systems.NurFacility,"Returning crews spend their pay in the station's recreation decks. Meeting demand for recreational drugs and luxury goods grants +10% colony income.",1955,MEDIUM
