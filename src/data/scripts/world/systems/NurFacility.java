@@ -3,8 +3,9 @@ package data.scripts.world.systems;
 import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 
-/** Station facilities that replace the three inactive pre-colony market conditions. */
+/** Station-specific industries and structures at Naeran. */
 public class NurFacility extends BaseIndustry {
+    static final String BIOSPHERE = "nom_nur_biosphere";
     static final String SHIPBREAKING = "nom_nur_shipbreaking";
     static final String FRONTIER = "nom_nur_frontier";
     static final String VICE = "nom_nur_vice";
@@ -28,6 +29,16 @@ public class NurFacility extends BaseIndustry {
     void applyFacility() {
         int size = market.getSize();
         switch (getId()) {
+            case BIOSPHERE -> {
+                if (!isFunctional()) {
+                    supply.clear();
+                    break;
+                }
+                // Match Population and Infrastructure without relying on imports.
+                supply(Commodities.FOOD, size);
+                supply(Commodities.ORGANICS, size - 1);
+                supply(Commodities.DOMESTIC_GOODS, size - 1);
+            }
             case SHIPBREAKING -> {
                 demand(Commodities.HEAVY_MACHINERY, size - 2);
                 supply(Commodities.METALS, size);

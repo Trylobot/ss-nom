@@ -15,6 +15,7 @@ import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.fleet.FleetMemberType;
 import com.fs.starfarer.api.impl.campaign.ids.Conditions;
+import com.fs.starfarer.api.impl.campaign.ids.Entities;
 import com.fs.starfarer.api.impl.campaign.ids.StarTypes;
 import com.fs.starfarer.api.impl.campaign.ids.Submarkets;
 import data.scripts.world.armada.CampaignArmadaController;
@@ -46,6 +47,7 @@ public class TheNomadsNur implements SectorGeneratorPlugin, CampaignArmadaContro
             if (!market.hasIndustry(id)) market.addIndustry(id);
         }
         installFacilities(market);
+        if (!market.hasIndustry(NurFacility.BIOSPHERE)) market.addIndustry(NurFacility.BIOSPHERE);
         for (String id : new String[] { Submarkets.SUBMARKET_OPEN, Submarkets.GENERIC_MILITARY,
                 Submarkets.SUBMARKET_BLACK, Submarkets.SUBMARKET_STORAGE }) {
             if (!market.hasSubmarket(id)) market.addSubmarket(id);
@@ -139,6 +141,10 @@ public class TheNomadsNur implements SectorGeneratorPlugin, CampaignArmadaContro
         station.setMarket(market);
         configureColony(market);
         sector.getEconomy().addMarket(market, true);
+
+        SectorEntityToken relay = system.addCustomEntity("nur_comm_relay", null,
+                Entities.COMM_RELAY_MAKESHIFT, "nomads");
+        relay.setCircularOrbit(moonE, 0f, 300f, 50f);
 
 		// Auto generate jump points
 		system.autogenerateHyperspaceJumpPoints(true, true);

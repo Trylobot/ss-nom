@@ -57,7 +57,7 @@ public class ColonyTest {
         assert conditions.equals(Set.of(Conditions.POPULATION_6));
         assert industries.equals(Set.of(Industries.POPULATION, Industries.SPACEPORT,
                 Industries.MILITARYBASE, Industries.HEAVYINDUSTRY, Industries.ORBITALSTATION,
-                NurFacility.SHIPBREAKING, NurFacility.FRONTIER, NurFacility.VICE));
+                NurFacility.SHIPBREAKING, NurFacility.FRONTIER, NurFacility.VICE, NurFacility.BIOSPHERE));
         assert subs.equals(Set.of(Submarkets.SUBMARKET_OPEN, Submarkets.SUBMARKET_BLACK,
                 Submarkets.GENERIC_MILITARY, Submarkets.SUBMARKET_STORAGE));
         assert surveyed && tariff.getModifiedValue() == 0.3f;
@@ -145,6 +145,14 @@ public class ColonyTest {
                 assert ids.length == 2 && deficit.one.equals(Commodities.HEAVY_MACHINERY);
             }
         }
+        var biosphere = new Facility(NurFacility.BIOSPHERE);
+        biosphere.applyFacility();
+        assert biosphere.output.equals(Map.of(Commodities.FOOD, 6, Commodities.ORGANICS, 5,
+                Commodities.DOMESTIC_GOODS, 5));
+        biosphere.output.clear();
+        biosphere.online = false;
+        biosphere.applyFacility();
+        assert biosphere.output.isEmpty();
         var yard = new Facility(NurFacility.SHIPBREAKING);
         yard.applyFacility();
         assert yard.output.equals(Map.of(Commodities.METALS, 6, Commodities.RARE_METALS, 4));
@@ -281,7 +289,8 @@ public class ColonyTest {
                 Industries.MILITARYBASE, Industries.HEAVYINDUSTRY, Industries.ORBITALSTATION));
         current.subs.add(Submarkets.SUBMARKET_STORAGE);
         TheNomadsNur.repairLegacyColony(current.sector);
-        assert current.industries.equals(fresh.industries);
+        assert current.industries.size() == 8 && fresh.industries.containsAll(current.industries);
+        assert !current.industries.contains(NurFacility.BIOSPHERE);
         assert current.subs.equals(Set.of(Submarkets.SUBMARKET_STORAGE));
         assert current.tariff.getModifiedValue() == 0f;
         current.industries.remove(NurFacility.FRONTIER);

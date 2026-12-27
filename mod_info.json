@@ -3,7 +3,7 @@
   "description": "The Nomad Armada wanders about.",
   "author": "Trylobot",
   "id": "nomads",
-  "version": "1.4.11-rc6",
+  "version": "1.4.11-rc7",
   "gameVersion": "0.98.5a-RC10",
   "dependencies": [
     { "id": "lw_lazylib", "name": "LazyLib" },

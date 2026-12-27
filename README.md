@@ -14,6 +14,9 @@ If the Oasis is destroyed, its escorts scatter. For the next 30 days, one Oasis 
 
 ## Nur station
 
+In new campaigns, a Nomad comm relay orbits Eufariz to keep the station connected.
+
+- **Naeran Biosphere** produces enough food, organics, and domestic goods for the station's population while operational.
 - **Shipbreaking Center** uses heavy machinery to recover metals and transplutonics from derelicts.
 - **Frontier** grants +1 stability when the station has enough supplies and heavy armaments.
 - **Vice Demand** grants +10% colony income when the recreation decks have enough recreational drugs and luxury goods.
