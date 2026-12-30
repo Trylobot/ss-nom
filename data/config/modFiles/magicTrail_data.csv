@@ -1,0 +1,5 @@
+trail,projectile,sprite,minLength,fadeIn,duration,fadeOut,sizeIn,sizeOut,colorIn,colorOut,opacity,textLength,textScroll,randomTextureOffset,distance,dispersion,drift,frameOffsetMult,fadeOnFadeOut,angleAdjustment,additive,velocityIn,velocityOut,randomVelocity,angle,rotationIn,rotationOut,randomRotation,renderBelowExplosions
+nom_fusion_wake,nom_self_sustained_fusion_torpedo_projectile,base_trail_smooth,10,0.03,0.10,0.32,10,2,"[255,238,170]","[231,112,38]",0.65,-96,-90,TRUE,6,0,0,1,TRUE,FALSE,TRUE,15,0,0,0,0,0,FALSE,FALSE
+nom_fusion_heavy_wake,nom_self_sustained_fusion_torpedo_projectile_large,base_trail_mild,12,0.04,0.15,0.45,18,4,"[255,248,192]","[236,124,42]",0.7,-128,-120,TRUE,10,0,0,1,TRUE,FALSE,TRUE,20,0,0,0,0,0,FALSE,FALSE
+nom_fusion_mini_wake,nom_self_sustained_fusion_torpedo_projectile_mini,base_trail_smooth,10,0.02,0.06,0.2,6,1,"[255,228,145]","[214,95,32]",0.5,-64,-80,TRUE,3,0,0,1,TRUE,FALSE,TRUE,10,0,0,0,0,0,FALSE,FALSE
+nom_retribution_wake,nom_retribution,base_trail_fuzzy,14,0.05,0.18,0.65,26,6,"[255,246,175]","[222,68,24]",0.7,-160,-150,TRUE,18,0,0,1,TRUE,FALSE,TRUE,25,0,0,0,0,0,FALSE,FALSE

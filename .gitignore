@@ -1,3 +1,6 @@
 .~lock*#
 /nbproject/private/
 /build/
+
+# Local agent instructions
+/AGENTS.md

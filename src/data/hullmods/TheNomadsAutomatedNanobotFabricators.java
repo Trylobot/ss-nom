@@ -5,12 +5,12 @@ import com.fs.starfarer.api.campaign.CargoAPI;
 import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import data.hullmods.base.BaseFleetEffectHullMod;
-import java.util.Hashtable;
+import java.util.WeakHashMap;
 
 
 public class TheNomadsAutomatedNanobotFabricators extends BaseFleetEffectHullMod
 {
-	private Hashtable memo = new Hashtable();
+	private final WeakHashMap<CampaignFleetAPI, float[]> memo = new WeakHashMap<>();
 	private final int CREDITS_idx = 0;
 	private final int SUPPLIES_idx = 1;
 	
@@ -22,14 +22,14 @@ public class TheNomadsAutomatedNanobotFabricators extends BaseFleetEffectHullMod
 		CargoAPI cargo = fleet.getCargo();
 		float credits = cargo.getCredits().get();
 		float supplies = cargo.getSupplies();
-		float[] prev = (float[])memo.get( member );
+		float[] prev = memo.get(fleet);
 		if( prev == null )
 		{
 			prev = new float[]{ credits, supplies };
-			memo.put( member, prev );
+			memo.put(fleet, prev);
 			return; // can't do anything with this until next frame
 		}
-		if( credits == prev[CREDITS_idx] )
+		if (amount > 0 && credits == prev[CREDITS_idx])
 		{
 			// only replace supplies if supplies were lost but credits remain unchanged
 			if( supplies < prev[SUPPLIES_idx] )

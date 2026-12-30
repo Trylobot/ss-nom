@@ -1,5 +1,7 @@
 package data.campaign.rulecmd.salvage;
 
+import data.scripts.NomadAchievements;
+
 import static com.fs.starfarer.api.impl.campaign.rulecmd.BaseCommandPlugin.getEntityMemory;
 
 import java.util.List;
@@ -60,6 +62,7 @@ public class NomadsSurveyData extends BaseCommandPlugin
   @Override
 	public boolean execute(String ruleId, InteractionDialogAPI dialog, List<Token> params, Map<String, MemoryAPI> memoryMap) {
 		
+		if (dialog == null || dialog.getInteractionTarget() == null || params.isEmpty()) return false;
 		this.dialog = dialog;
 		this.memoryMap = memoryMap;
 		
@@ -80,6 +83,7 @@ public class NomadsSurveyData extends BaseCommandPlugin
 		entityFaction = entity.getFaction();
 		
 		person = dialog.getInteractionTarget().getActivePerson();
+		if (person == null || person.getFaction() == null || !"nomads".equals(person.getFaction().getId())) return false;
 		faction = person.getFaction();
 		
 		buysCommodity = faction.getCustomBoolean("buysSurveyData");
@@ -88,6 +92,7 @@ public class NomadsSurveyData extends BaseCommandPlugin
 		
     switch (command) {
       case "selectSurveyData":
+        if (!personCanAcceptCommodity() || !playerHas(commodity)) return false;
         selectCommodityToGive();
         break;
       case "playerHasSurveyData":
@@ -124,7 +129,7 @@ public class NomadsSurveyData extends BaseCommandPlugin
 		//copy.addAll(cargo);
 		for (CargoStackAPI stack : playerCargo.getStacksCopy()) {
 			CommoditySpecAPI spec = stack.getResourceIfResource();
-			if (spec != null && spec.getDemandClass().equals(Commodities.SURVEY_DATA)) {
+			if (spec != null && Commodities.SURVEY_DATA.equals(spec.getDemandClass())) {
 				copy.addFromStack(stack);
 			}
 		}
@@ -170,6 +175,7 @@ public class NomadsSurveyData extends BaseCommandPlugin
             }
           }
 
+          if (bounty > 0 || repChange >= 1f) NomadAchievements.unlock("nom_chart_trade");
           FireBest.fire(null, dialog, memoryMap, "NomadsSurveyDataTurnedIn");
         }
         public void cancelledCargoSelection() {
@@ -222,7 +228,7 @@ public class NomadsSurveyData extends BaseCommandPlugin
 		float bounty = 0;
 		for (CargoStackAPI stack : cargo.getStacksCopy()) {
 			CommoditySpecAPI spec = stack.getResourceIfResource();
-			if (spec != null && spec.getDemandClass().equals(commodity_demandClass)) {
+			if (spec != null && commodity_demandClass.equals(spec.getDemandClass())) {
 				bounty += spec.getBasePrice() * stack.getSize();
 			}
 		}
@@ -234,7 +240,7 @@ public class NomadsSurveyData extends BaseCommandPlugin
 		float rep = 0;
 		for (CargoStackAPI stack : cargo.getStacksCopy()) {
 			CommoditySpecAPI spec = stack.getResourceIfResource();
-			if (spec != null && spec.getDemandClass().equals(commodity_demandClass)) {
+			if (spec != null && commodity_demandClass.equals(spec.getDemandClass())) {
 				rep += getBaseRepValue(spec.getId()) * stack.getSize();
 			}
 		}
@@ -257,11 +263,10 @@ public class NomadsSurveyData extends BaseCommandPlugin
 	protected boolean playerHas(String commodity_demandClass) {
 		for (CargoStackAPI stack : playerCargo.getStacksCopy()) {
 			CommoditySpecAPI spec = stack.getResourceIfResource();
-			if (spec != null && spec.getDemandClass().equals(commodity_demandClass)) {
+			if (spec != null && commodity_demandClass.equals(spec.getDemandClass())) {
 				return true;
 			}
 		}
 		return false;
 	}  
 }
-

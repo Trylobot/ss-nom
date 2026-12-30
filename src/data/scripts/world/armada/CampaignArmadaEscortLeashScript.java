@@ -31,6 +31,7 @@ public class CampaignArmadaEscortLeashScript implements EveryFrameScript
   
   @Override
   public void advance(float amount) {
+    if (isDone() || self.isInHyperspaceTransition()) return;
     //
     if (self.getContainingLocation() == target.getContainingLocation()) {
       // same containing location
@@ -44,7 +45,7 @@ public class CampaignArmadaEscortLeashScript implements EveryFrameScript
         self.setMoveDestinationOverride( intercept.x, intercept.y );
         // Research: how do I "clear" the MoveDestinationOverride, once set? can I? should I?
         //   doesn't seem like it gets in the way much
-        if (distance > (2f * leash_length_padded))
+        if (distance > (2f * leash_length_padded) && self.getAbility("emergency_burn") != null)
           self.getAbility("emergency_burn").activate();
       }
       //   battle check: fuckin' spread it on
@@ -57,6 +58,7 @@ public class CampaignArmadaEscortLeashScript implements EveryFrameScript
       && (self_battle == null || self_battle.isDone())
       && target_battle.canJoin( self )) {
         CampaignFleetAPI closest_fleet = target_battle.getClosestInvolvedFleetTo( self );
+        if (closest_fleet == null) return;
         Vector2f intercept = Misc.getInterceptPoint(self, closest_fleet);
         self.setMoveDestinationOverride( intercept.x, intercept.y );
         // get a little closer
